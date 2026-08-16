@@ -62,11 +62,20 @@ class KnowledgeStore:
         self.add("pattern", "global", title, body, tags)
 
     # ── queries ────────────────────────────────────────────────────
+    @staticmethod
+    def _fts_safe(query: str) -> str:
+        """Quote the query as FTS5 phrase(s) so ' " -- : AND OR NOT etc.
+        can't be parsed as operators. Falls back to bare token scan."""
+        tokens = [t for t in re.split(r"\s+", (query or "").strip()) if t]
+        if not tokens:
+            return '""'
+        return " ".join('"%s"' % t.replace('"', "") for t in tokens)
+
     def search(self, query: str, limit: int = 10) -> list[dict]:
         cur = self.db.execute(
             "SELECT kind, ref, title, snippet(docs, 3, '[', ']', '…', 16), tags "
             "FROM docs WHERE docs MATCH ? ORDER BY rank LIMIT ?",
-            (query, limit),
+            (self._fts_safe(query), limit),
         )
         return [dict(zip(("kind", "ref", "title", "snippet", "tags"), r)) for r in cur]
 

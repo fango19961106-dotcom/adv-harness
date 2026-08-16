@@ -120,7 +120,33 @@ class Workflow:
     def load(cls, path: str) -> "Workflow":
         d = json.load(open(path))
         d.pop("_handlers", None)
-        return cls(**d)
+        # normalize ledger entries back to DispatchEntry (asdict round-trips dicts)
+        for ph, entries in (d.get("ledger") or {}).items():
+            d["ledger"][ph] = [
+                e if isinstance(e, dict) else asdict(e) for e in entries
+            ]
+        # keep entries as plain dicts in dataclass land; gate_ok reads them
+        # via .get() — simplest round-trip representation.
+        wf = cls(**d)
+        wf._normalize_ledger_dicts()
+        # anti-tamper: re-validate gates for phases ALREADY PASSED — a crafted
+        # state file cannot smuggle a workflow past the P0 exclusions gate
+        idx = PHASE_ORDER.index(wf.phase)
+        for prior_phase in PHASE_ORDER[:idx]:
+            if prior_phase == Phase.P0_KICKOFF and not wf.exclusions:
+                raise GateError(
+                    "load(): P0 Exclusions Pre-Gate violated in persisted state "
+                    f"({path}) — refusing to load a workflow that skipped kickoff"
+                )
+        return wf
+
+    def _normalize_ledger_dicts(self) -> None:
+        """Ensure every ledger entry is a DispatchEntry (load may hand dicts)."""
+        for ph, entries in (self.ledger or {}).items():
+            self.ledger[ph] = [
+                e if isinstance(e, DispatchEntry) else DispatchEntry(**e)
+                for e in entries
+            ]
 
 
 class GateError(Exception):

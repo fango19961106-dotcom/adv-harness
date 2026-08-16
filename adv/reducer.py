@@ -166,17 +166,29 @@ class Reducer:
             else:
                 rep.dropped_invalid.append(e)
 
-        # guardrails 2+3 — group by similarity, select representative
+        # guardrails 2+3 — group by similarity, select representative.
+        # fast path: default exact-match similarity -> dict keyed lookup O(n);
+        # custom similarity keeps the O(n²) scan.
         groups: list[list[Entry]] = []
-        for e in sorted(valid, key=lambda x: -x.confidence):
-            placed = False
-            for g in groups:
-                if self.similarity(self.key_fn(g[0]), self.key_fn(e)):
-                    g.append(e)
-                    placed = True
-                    break
-            if not placed:
-                groups.append([e])
+        if self.similarity is DEFAULT_SIMILARITY:
+            by_key: dict[str, list[Entry]] = {}
+            for e in sorted(valid, key=lambda x: -x.confidence):
+                k = self.key_fn(e)
+                if k in by_key:
+                    by_key[k].append(e)      # list stays conf-desc (leader first)
+                else:
+                    by_key[k] = [e]
+            groups = list(by_key.values())
+        else:
+            for e in sorted(valid, key=lambda x: -x.confidence):
+                placed = False
+                for g in groups:
+                    if self.similarity(self.key_fn(g[0]), self.key_fn(e)):
+                        g.append(e)
+                        placed = True
+                        break
+                if not placed:
+                    groups.append([e])
 
         for g in groups:
             rep_group = ReducedGroup(
