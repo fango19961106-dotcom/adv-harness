@@ -7,15 +7,17 @@ name = "adv-harness"
 version = "0.1.0"
 description = "Agent harness with a built-in adversarial review gate (MOA), P0-P5 workflow state machine, and compounding knowledge store"
 readme = "README.md"
+license = "MIT"
 requires-python = ">=3.9"
-license = {text = "MIT"}
 keywords = ["ai-agents", "workflow", "automation", "adversarial-review", "harness"]
 classifiers = [
   "Programming Language :: Python :: 3",
-  "License :: OSI Approved :: MIT License",
   "Topic :: Software Development :: Libraries :: Application Frameworks",
 ]
 dependencies = []          # stdlib only by design — zero-install core
+
+[tool.setuptools]
+packages = ["adv"]
 
 [project.scripts]
 adv = "adv.cli:main"

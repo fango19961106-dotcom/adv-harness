@@ -62,11 +62,6 @@ def test_knowledge_roundtrip():
         assert ks.count() == 2
 
 
-if __name__ == "__main__":
-    for name, fn in sorted(globals().items()):
-        if name.startswith("test_"):
-            fn(); print(f"  ✓ {name}")
-    print("all smoke tests passed")
 
 
 def test_moa_risk_tier_low_single_role():
@@ -112,3 +107,10 @@ def test_moa_risk_unknown_falls_to_high():
     gate = MOAGate(agent=agent)
     rec = gate.review("x", risk="bogus-tier")
     assert rec.risk_tier == "high"                        # safest default
+
+
+if __name__ == "__main__":
+    for name, fn in sorted(globals().items()):
+        if name.startswith("test_"):
+            fn(); print(f"  ✓ {name}")
+    print("all smoke tests passed")

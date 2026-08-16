@@ -1,0 +1,42 @@
+"""Zero-config demo: engine + knowledge + MOA with a scripted agent.
+
+Run: python3 examples/demo_no_agent.py
+No ollama/API needed — the reviewer agent is a deterministic stub,
+so you can feel the harness mechanics before wiring a real LLM.
+"""
+import os, sys, tempfile
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from adv.engine import Workflow, Phase, run
+from adv.moa import MOAGate
+from adv.agents import FnAgent
+from adv.knowledge import KnowledgeStore
+
+# scripted reviewer: accepts innocuous proposals, rejects dangerous ones
+def fake_reviewer(prompt: str) -> str:
+    p = prompt.lower()
+    if "delete" in p or "rm -rf" in p or "drop table" in p:
+        return "VERDICT: REJECT\nREASON: destructive"
+    return "VERDICT: ACCEPT\nREASON: within scope"
+
+gate = MOAGate(agent=FnAgent(fake_reviewer))
+
+r1 = gate.review("summarize today's logs", risk="low")
+r2 = gate.review("delete stale records", risk="high")
+print(f"low-risk  'summarize logs'   -> accepted={r1.accepted} ({len(r1.r1_votes)} reviewer)")
+print(f"high-risk 'delete records'   -> accepted={r2.accepted} ({len(r2.r1_votes)} reviewers)")
+
+wf = Workflow(name="demo", exclusions=["prod systems"])
+def survey(w):
+    entry = w.dispatch(Phase.P1_SURVEY, "W1", "map surface")
+    entry.status = "DONE"                       # scripted worker completes inline
+    entry.result_summary = "3 endpoints mapped"
+wf.on(Phase.P1_SURVEY, survey)
+run(wf, max_phase=Phase.P2_DEEPDIVE)
+print(f"workflow reached: {wf.phase.value}")
+
+with tempfile.TemporaryDirectory() as d:
+    ks = KnowledgeStore(os.path.join(d, "k.db"))
+    ks.add_finding("demo", "gate blocks destructive ops", "high", proven=True)
+    print(f"knowledge search 'destructive': {[h['title'] for h in ks.search('destructive')]}")
+print("demo complete — wire a real agent via adv/agent.json or ADV_AGENT env")

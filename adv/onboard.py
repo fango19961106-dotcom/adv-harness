@@ -6,6 +6,7 @@ missing questions, then registers P0/P5 handlers on a Workflow and runs
 a dry-run for confirmation.
 """
 from __future__ import annotations
+import json
 import re
 from typing import Optional
 
@@ -38,8 +39,10 @@ Output STRICT JSON only (no markdown fences):
 
 
 def parse_plan(agent: AgentAdapter, request: str) -> dict:
-    out = agent.run(PLAN_PROMPT.format(archetypes=json_dumps_archetypes(),
-                                       request=request))
+    prompt = (PLAN_PROMPT
+              .replace("{archetypes}", json_dumps_archetypes())
+              .replace("{request}", request))
+    out = agent.run(prompt)
     m = re.search(r"\{[\s\S]*\}", out or "")
     if not m:
         return {"understood": request, "archetypes": [], "missing": ["could not parse plan"],

@@ -4,11 +4,13 @@
 
 Every AI workflow runs through a P0→P5 state machine with hard gates. Every irreversible decision passes a 3-role blind review (Auditor / Steward / Devil's Advocate → evidence closure → judge). Knowledge accumulates across runs in an FTS5 store — run N is smarter than run 1.
 
-Derived from a production system with 60+ real engagements (security auditing) and 20 workflow archetypes of process research.
+Extracted from a production agent-orchestration system battle-tested on 60+ security engagements; the workflow-archetype taxonomy (20 archetypes) comes from that practice and is documented in the [research repo](https://github.com/fango19961106-dotcom/agent-knowledge-graph). The harness package itself is new code — v0.1 is the engine, gates, and knowledge layer; executors and industry packs land next.
 
 ```python
 from adv import Workflow, Phase, run, MOAGate
-from adv.agents import ShellAgent, OpenAICompatAgent
+from adv.agents import OpenAICompatAgent
+
+agent = OpenAICompatAgent("http://localhost:11434/v1", "qwen3:8b")  # or any endpoint
 
 # 1. describe the chore in one sentence
 from adv.onboard import onboard
@@ -22,7 +24,7 @@ rec = gate.review("read config", risk="low")             # Auditor only (1 call)
 rec = gate.review("anything", risk="auto")               # triage agent classifies first
 rec.accepted  # True/False — unanimous or judge-ruled
 
-# 3. workflows enforce their own gates
+# 3. workflows enforce their own gates (see tests + examples)
 wf = Workflow(name="friday-orders", exclusions=["no writes to prod"])
 wf.dispatch(Phase.P1_SURVEY, "W1", "inbox mapper")
 wf.advance()  # raises if any worker still running / gate unmet

@@ -34,6 +34,4 @@ def load_agent() -> AgentAdapter:
         return ShellAgent(cfg["cmd"])
     if cfg["type"] == "openai":
         return OpenAICompatAgent(cfg["base_url"], cfg.get("model", DEFAULT_CONFIG["model"]))
-    if cfg["type"] == "fn":
-        return FnAgent(eval(cfg["fn"]))  # trusted local config only
-    raise ValueError(f"unknown agent type: {cfg['type']}")
+    raise ValueError(f"unknown agent type: {cfg['type']} — use shell: or openai:")
