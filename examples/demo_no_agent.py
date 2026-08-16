@@ -39,4 +39,19 @@ with tempfile.TemporaryDirectory() as d:
     ks = KnowledgeStore(os.path.join(d, "k.db"))
     ks.add_finding("demo", "gate blocks destructive ops", "high", proven=True)
     print(f"knowledge search 'destructive': {[h['title'] for h in ks.search('destructive')]}")
+# Reducer: deterministic cleanup between workers and synthesis
+from adv.reducer import Reducer, Entry
+entries = [
+    Entry("W1", "SQLi in /orders", "sqli proof", "burp", 0.6),
+    Entry("W2", "sqli in /ORDERS", "sqli proof 2", "manual", 0.9),   # dup
+    Entry("W3", "sqli in /orders", "sqli proof 3", "scanner", 0.4),  # dup
+    Entry("W4", "", "orphan"),                                        # invalid
+    Entry("W5", "auth is vulnerable to bypass", "poc", "manual", 0.8),
+    Entry("W6", "auth is not vulnerable to bypass", "regression", "manual", 0.7),  # contradiction
+]
+rep = Reducer().run(entries)
+print("\nreducer:", rep.summary())
+print("clean material for synthesis/review:")
+print(rep.prompt_material())
+
 print("demo complete — wire a real agent via adv/agent.json or ADV_AGENT env")

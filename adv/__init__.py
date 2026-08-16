@@ -19,6 +19,7 @@ from .engine import Workflow, Phase, run
 from .moa import MOAGate, ReviewRecord
 from .agents import AgentAdapter, ShellAgent
 from .knowledge import KnowledgeStore
+from .reducer import Reducer, Entry, ReduceReport
 
 __version__ = "0.1.0"
 __all__ = [
@@ -26,4 +27,5 @@ __all__ = [
     "MOAGate", "ReviewRecord",
     "AgentAdapter", "ShellAgent",
     "KnowledgeStore",
+    "Reducer", "Entry", "ReduceReport",
 ]

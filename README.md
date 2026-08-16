@@ -40,6 +40,25 @@ ADV_AGENT='shell:claude -p {prompt}' python3 -m adv.cli review "your proposal"
 
 Any OpenAI-compatible endpoint (ollama / vllm / API) or any CLI agent works as the reviewer backend. The harness doesn't care what runs your agents.
 
+## Reducer: the deterministic middle layer
+
+Between parallel workers and the expensive synthesis/review step, a pure-code
+reducer deduplicates, validates, and structures the material — zero model calls:
+
+```python
+from adv.reducer import Reducer, Entry
+
+rep = Reducer().run(worker_entries)
+rep.summary()          # in=41 dropped=6 groups=34 contradictions=2
+rep.prompt_material()  # clean input: strongest first, contradictions flagged last
+```
+
+- invalid entries dropped **and logged** (never silently swallowed)
+- same-meaning conclusions grouped; "confirmed by N independent workers" is a free confidence signal
+- contradictions (same fact, opposite polarity) **surfaced for the MOA gate** — not buried on page 30
+- empty input -> explicit skip signal (no material, no hallucinated report)
+- case-study numbers this design targets: −86% synthesis cost, −78% latency
+
 ## Why
 
 Single agents mis-file, overclaim, and hallucinate phantom work. Blind adversarial triads with a Devil's Advocate don't. This harness makes that discipline a property of the *system*, not a habit of the operator.
