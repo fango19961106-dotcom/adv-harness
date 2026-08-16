@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "adv-harness"
+version = "0.1.0"
+description = "Agent harness with a built-in adversarial review gate (MOA), P0-P5 workflow state machine, and compounding knowledge store"
+readme = "README.md"
+requires-python = ">=3.9"
+license = {text = "MIT"}
+keywords = ["ai-agents", "workflow", "automation", "adversarial-review", "harness"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
+  "Topic :: Software Development :: Libraries :: Application Frameworks",
+]
+dependencies = []          # stdlib only by design — zero-install core
+
+[project.scripts]
+adv = "adv.cli:main"
+
+[project.urls]
+Research = "https://github.com/fango19961106-dotcom/agent-knowledge-graph"
