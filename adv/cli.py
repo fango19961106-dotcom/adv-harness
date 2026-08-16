@@ -24,6 +24,8 @@ def main():
     p_run.add_argument("name")
     p_rev = sub.add_parser("review", help="MOA-gate a proposal")
     p_rev.add_argument("proposal")
+    p_rev.add_argument("--risk", default="high", choices=["low", "medium", "high", "auto"],
+                       help="low=Auditor only, medium=+Steward, high=full triad (default), auto=triage first")
     p_se = sub.add_parser("search", help="search knowledge")
     p_se.add_argument("query", nargs="+")
     sub.add_parser("status")
@@ -48,8 +50,9 @@ def main():
         from adv.moa import MOAGate
         from adv.config import load_agent
         gate = MOAGate(agent=load_agent())
-        rec = gate.review(args.proposal)
-        print(json.dumps({"r1": rec.r1_votes, "closure": rec.r2_closure[:200],
+        rec = gate.review(args.proposal, risk=args.risk)
+        print(json.dumps({"risk_tier": rec.risk_tier, "r1": rec.r1_votes,
+                          "closure": rec.r2_closure[:200],
                           "ruling": rec.r3_ruling or "unanimous",
                           "accepted": rec.accepted}, ensure_ascii=False, indent=1))
         sys.exit(0 if rec.accepted else 1)

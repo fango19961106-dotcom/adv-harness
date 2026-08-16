@@ -67,3 +67,48 @@ if __name__ == "__main__":
         if name.startswith("test_"):
             fn(); print(f"  ✓ {name}")
     print("all smoke tests passed")
+
+
+def test_moa_risk_tier_low_single_role():
+    calls = []
+    agent = FnAgent(lambda p: (calls.append(p), "VERDICT: ACCEPT\nREASON: ok")[1])
+    gate = MOAGate(agent=agent)
+    rec = gate.review("read config and summarize", risk="low")
+    assert rec.risk_tier == "low"
+    assert list(rec.r1_votes.keys()) == ["auditor"]      # 1 call only
+    assert len(calls) == 1
+    assert rec.accepted
+
+def test_moa_risk_tier_medium_two_roles():
+    calls = []
+    agent = FnAgent(lambda p: (calls.append(p), "VERDICT: ACCEPT\nREASON: ok")[1])
+    gate = MOAGate(agent=agent)
+    rec = gate.review("create new file notes/draft.md", risk="medium")
+    assert rec.risk_tier == "medium"
+    assert sorted(rec.r1_votes.keys()) == ["auditor", "steward"]
+    assert len(calls) == 2
+
+def test_moa_risk_tier_high_full_triad():
+    calls = []
+    agent = FnAgent(lambda p: (calls.append(p), "VERDICT: ACCEPT\nREASON: ok")[1])
+    gate = MOAGate(agent=agent)
+    rec = gate.review("delete stale records", risk="high")
+    assert rec.risk_tier == "high"
+    assert sorted(rec.r1_votes.keys()) == ["auditor", "devil", "steward"]
+    assert len(calls) == 3
+
+def test_moa_risk_auto_classifies():
+    def triage(p):
+        if "RISK TRIAGE" in p: return "RISK: low\nREASON: read only"
+        return "VERDICT: ACCEPT\nREASON: ok"
+    agent = FnAgent(triage)
+    gate = MOAGate(agent=agent, triage_agent=FnAgent(triage))
+    rec = gate.review("summarize today's log file", risk="auto")
+    assert rec.risk_tier == "low"
+    assert list(rec.r1_votes.keys()) == ["auditor"]      # funnel applied after triage
+
+def test_moa_risk_unknown_falls_to_high():
+    agent = FnAgent(lambda p: "VERDICT: ACCEPT\nREASON: ok")
+    gate = MOAGate(agent=agent)
+    rec = gate.review("x", risk="bogus-tier")
+    assert rec.risk_tier == "high"                        # safest default

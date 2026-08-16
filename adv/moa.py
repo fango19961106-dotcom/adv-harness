@@ -55,6 +55,7 @@ CLOSER_PROMPT = (
 @dataclass
 class ReviewRecord:
     proposal: str
+    risk_tier: str = "high"
     r1_votes: dict = field(default_factory=dict)
     r1_reasons: dict = field(default_factory=dict)
     r2_closure: str = ""
@@ -64,23 +65,63 @@ class ReviewRecord:
 
     @property
     def accepted(self) -> bool:
-        return self.r3_ruling.upper().startswith("ACCEPT") or (
-            not self.r3_ruling and all(v.startswith("ACCEPT") for v in self.r1_votes.values())
+        if self.r3_ruling:
+            return self.r3_ruling.upper().startswith("ACCEPT")
+        return bool(self.r1_votes) and all(
+            v.startswith("ACCEPT") for v in self.r1_votes.values()
         )
 
 
+RISK_TIERS = {
+    # funnel design (from enterprise practice): cheap paths for low-risk,
+    # full adversarial triad only for irreversible/high-stakes actions
+    "low": [Role.AUDITOR],              # read-only, format transforms, pure functions
+    "medium": [Role.AUDITOR, Role.STEWARD],  # writes inside workspace, new files
+    "high": [Role.AUDITOR, Role.STEWARD, Role.DEVIL],  # delete, external send, irreversible
+}
+
+RISK_CLASSIFIER_PROMPT = (
+    "You are the RISK TRIAGE. Classify this proposal into one risk tier.\n"
+    "low  = read-only / pure transform / no state change\n"
+    "medium = writes new state inside a workspace / reversible\n"
+    "high = deletes data, sends anything externally, or is otherwise irreversible\n"
+    "Output EXACTLY: RISK: low|medium|high then REASON: <one line>\n\nPROPOSAL:\n{proposal}"
+)
+
+
+def classify_risk(proposal: str, agent: Optional[AgentAdapter] = None) -> str:
+    """Auto-classify risk tier. Falls back to 'high' (safest) when unsure."""
+    if agent is None:
+        return "high"            # no classifier configured -> full triad, always
+    out = agent.run(RISK_CLASSIFIER_PROMPT.format(proposal=proposal[:1500]))
+    for line in (out or "").splitlines():
+        if line.strip().upper().startswith("RISK:"):
+            tier = line.split(":", 1)[1].strip().lower()
+            if tier in RISK_TIERS:
+                return tier
+    return "high"
+
+
 class MOAGate:
-    """Fully-autonomous adversarial review gate.
+    """Fully-autonomous adversarial review gate — risk-tiered (funnel design).
 
     Usage:
         gate = MOAGate(agent=ShellAgent())          # or any AgentAdapter
         record = gate.review("Move notes/x.md -> knowledge/findings/")
         if record.accepted: execute()
+
+    Risk tiers:
+        risk="low"    -> Auditor only            (1 agent call)
+        risk="medium" -> Auditor + Steward       (2 calls)
+        risk="high"   -> full triad + Devil      (3 calls, + closer/judge on split)
+        risk="auto"   -> classify with triage agent first (default when classifier set)
     """
 
-    def __init__(self, agent: AgentAdapter, closer_agent: Optional[AgentAdapter] = None):
+    def __init__(self, agent: AgentAdapter, closer_agent: Optional[AgentAdapter] = None,
+                 triage_agent: Optional[AgentAdapter] = None):
         self.agent = agent
         self.closer_agent = closer_agent or agent
+        self.triage_agent = triage_agent
 
     def _parse_verdict(self, out: str) -> str:
         for line in (out or "").splitlines()[::-1]:
@@ -89,12 +130,19 @@ class MOAGate:
                 return v if v.startswith("ACCEPT") or v.startswith("REJECT") else "UNPARSEABLE"
         return "UNPARSEABLE"
 
-    def review(self, proposal: str, context: str = "") -> ReviewRecord:
+    def review(self, proposal: str, context: str = "",
+               risk: str = "high") -> ReviewRecord:
+        """risk: "low" | "medium" | "high" | "auto" (auto needs triage_agent)."""
         rec = ReviewRecord(proposal=proposal[:2000])
         ctx = f"\n\nCONTEXT:\n{context}" if context else ""
 
-        # R1 — blind triad (each role sees ONLY the proposal, not the others)
-        for role, sysmsg in ROLE_PROMPTS.items():
+        if risk == "auto":
+            risk = classify_risk(proposal, self.triage_agent)
+        rec.risk_tier = risk if risk in RISK_TIERS else "high"
+
+        # R1 — blind review, roles determined by risk tier (funnel)
+        for role in RISK_TIERS[rec.risk_tier]:
+            sysmsg = ROLE_PROMPTS[role]
             out = self.agent.run(f"{sysmsg}{ctx}\n\nPROPOSAL:\n{proposal}")
             rec.r1_votes[role] = self._parse_verdict(out)
             rec.r1_reasons[role] = (out or "")[-300:]

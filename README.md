@@ -15,9 +15,11 @@ from adv.onboard import onboard
 plan = onboard(agent, "every Friday parse sales orders from email into a spreadsheet")
 # -> {"archetypes": ["A2","A3"], "missing": [...], "steps": [...], "schedule": "0 17 * * 5"}
 
-# 2. gate any irreversible decision — no human needed
+# 2. gate any decision — risk-tiered funnel (cheap paths for low-risk)
 gate = MOAGate(agent=OpenAICompatAgent("http://localhost:11434/v1", "qwen3:8b"))
-rec = gate.review("delete stale notes/ and promote findings to knowledge/")
+rec = gate.review("delete stale notes/", risk="high")   # full triad + Devil
+rec = gate.review("read config", risk="low")             # Auditor only (1 call)
+rec = gate.review("anything", risk="auto")               # triage agent classifies first
 rec.accepted  # True/False — unanimous or judge-ruled
 
 # 3. workflows enforce their own gates
@@ -40,6 +42,7 @@ Any OpenAI-compatible endpoint (ollama / vllm / API) or any CLI agent works as t
 
 Single agents mis-file, overclaim, and hallucinate phantom work. Blind adversarial triads with a Devil's Advocate don't. This harness makes that discipline a property of the *system*, not a habit of the operator.
 
+- **Risk-tiered funnel** — low-risk actions get 1 reviewer, irreversible ones get the full adversarial triad; unknown risk defaults to HIGH (safest)
 - **Exclusions Pre-Gate** — nothing dispatches before out-of-scope is extracted
 - **Dispatch ledger** — phantom workers (post-compaction hallucination) become impossible
 - **Truth stamps** — every result is PROVEN / PARTIAL / REFUTED before review
